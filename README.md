@@ -4,7 +4,7 @@ Editor de audio para radio, pensado para usarse con lector de pantalla: todo lo 
 
 ## Cómo se instala
 
-1. Entra a la sección **Releases** de este repositorio y baja el archivo que termina en `-instalador-....exe`.
+1. Entra a la sección **Releases** de este repositorio y baja el archivo que termina en `-instalador-....exe` de la última versión.
 2. Ábrelo y sigue los pasos. Windows puede mostrar el aviso de "Windows protegió tu PC" porque el programa todavía no está firmado: elige **Más información** y después **Ejecutar de todas formas**.
 3. Abre el Editor desde el menú Inicio. Con **F1** escuchas las teclas y con **F12** la lista de comandos y atajos, que también se puede buscar y ejecutar desde ahí.
 

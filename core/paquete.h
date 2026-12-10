@@ -7,7 +7,7 @@
 namespace ol {
 
 // Versión del programa. Tiene que coincidir con el nombre del archivo que se entrega.
-#define OL_VERSION "0.8.32"
+#define OL_VERSION "0.9.0"
 
 const std::string& licencia_texto();     // la LICENCIA que se muestra al instalar y queda junto al programa
 const std::string& creditos_texto();     // créditos de las piezas de otras personas
