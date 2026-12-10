@@ -14,7 +14,7 @@ static int ok = 0, mal = 0;
 static void c(const char* n, bool v) { printf("%s %s\n", v ? "OK  " : "FALLA", n); v ? ok++ : mal++; }
 
 static std::string foto(const Proyecto& pr) {
-    const char* dir = "/tmp/ol_indices";
+    std::string dir = ol::ruta_temporal("ol_indices");
     std::error_code ec; std::filesystem::remove_all(dir, ec);
     std::string er;
     if (!guardar_proyecto(pr, dir, er)) return "ERROR " + er;

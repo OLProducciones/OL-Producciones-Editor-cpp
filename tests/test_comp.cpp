@@ -72,19 +72,19 @@ int main() {
     }
     {   // guardar y abrir
         Proyecto pr = base(); Comp k; k.on = true; k.fuentes = {0}; k.umbral = -33; k.razon = 7; k.rodilla = 4; k.previo = 20; k.salida = 2; k.auto_gan = true; pr.pistas[1].sc = k;
-        std::string er; Proyecto q; bool g = guardar_proyecto(pr, "/tmp/pr_comp", er), l = abrir_proyecto(q, "/tmp/pr_comp", er); auto& s = q.pistas[1].sc;
+        std::string er; Proyecto q; bool g = guardar_proyecto(pr, ol::ruta_temporal("pr_comp"), er), l = abrir_proyecto(q, ol::ruta_temporal("pr_comp"), er); auto& s = q.pistas[1].sc;
         c("guardar/abrir conserva el compresor", g && l && s.on && s.fuentes == std::vector<int>{0} && s.umbral == -33 && s.razon == 7 && s.rodilla == 4 && s.previo == 20 && s.salida == 2 && s.auto_gan && !q.pistas[0].sc.on);
         c("la mezcla reabierta es idéntica", pr.mezcla(false).d == q.mezcla(false).d);
     }
     {   // migración del auto duck
         Proyecto ant = base(); ant.duck.on = true; ant.duck.tiene_musica = true; ant.duck.musica = {1}; ant.duck.red = -12; ant.duck.umbral = -40; ant.duck.ataque = 30; ant.duck.lib = 500; ant.duck_json = "{\"on\":true,\"musica\":[1],\"red\":-12,\"umbral\":-40,\"ataque\":30,\"lib\":500}";
-        std::string er; guardar_proyecto(ant, "/tmp/pr_duck", er); Proyecto mig; abrir_proyecto(mig, "/tmp/pr_duck", er);
+        std::string er; guardar_proyecto(ant, ol::ruta_temporal("pr_duck"), er); Proyecto mig; abrir_proyecto(mig, ol::ruta_temporal("pr_duck"), er);
         c("migración: el compresor queda en la música con la voz como fuente", mig.pistas[1].sc.on && mig.pistas[1].sc.fuentes == std::vector<int>{0} && !mig.pistas[0].sc.on && !mig.duck.on);
         Proyecto sv = base(); sv.pistas[1].mute = true; Audio v = sv.mezcla(false); Audio a = ant.mezcla(false), b = mig.mezcla(false);
         for (size_t i = 0; i < a.d.size(); i++) { a.d[i] -= v.d[i]; b.d[i] -= v.d[i]; }
         c("migración: con la voz, baja igual que el auto duck (+-1 dB)", std::fabs(rms_db(a, 1.5, 2.8) - rms_db(b, 1.5, 2.8)) < 1.0);
         c("migración: en silencio de voz sube igual (+-0.3 dB)", std::fabs(rms_db(a, 5, 5.9) - rms_db(b, 5, 5.9)) < 0.3);
-        std::string er2; guardar_proyecto(mig, "/tmp/pr_duck2", er2); Proyecto m2; abrir_proyecto(m2, "/tmp/pr_duck2", er2);
+        std::string er2; guardar_proyecto(mig, ol::ruta_temporal("pr_duck2"), er2); Proyecto m2; abrir_proyecto(m2, ol::ruta_temporal("pr_duck2"), er2);
         c("migración: guardar y reabrir no duplica ni cambia nada", m2.pistas[1].sc.on && m2.pistas[1].sc.umbral == -40 && m2.pistas[1].sc.tope == 12 && m2.mezcla(false).d == mig.mezcla(false).d);
         FILE* f = fopen("/tmp/pr_duck2/proyecto.json", "rb"); std::string t; char buf[4096]; size_t n; while ((n = fread(buf, 1, 4096, f)) > 0) t.append(buf, n); fclose(f);
         c("compatibilidad: el proyecto sigue trayendo el auto duck para el Editor de Python", t.find("\"duck\":{\"on\":true") != std::string::npos);

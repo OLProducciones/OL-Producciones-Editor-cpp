@@ -27,7 +27,7 @@ int main() {
     pr.pistas[1].mute = false; pr.pistas[1].solo = true; m = pr.mezcla();
     c("solo anula el resto", std::fabs(m.d[2 * 600] - 0.5012f) < 1e-3);
     Audio w = uno(sr, 1000, 0.5f); for (size_t i = 0; i < w.frames(); i++) { w.d[2 * i] = 0.5f * std::sin(i * 0.1f); w.d[2 * i + 1] = -0.25f * std::sin(i * 0.1f); }
-    std::string e; bool g = escribir_wav("/tmp/o.wav", w, e); Audio rr; bool l = leer_wav("/tmp/o.wav", rr, e);
+    std::string e; bool g = escribir_wav(ol::ruta_temporal("o.wav"), w, e); Audio rr; bool l = leer_wav(ol::ruta_temporal("o.wav"), rr, e);
     double dmax = 0; for (size_t i = 0; i < w.d.size(); i++) dmax = std::max(dmax, (double)std::fabs(w.d[i] - rr.d[i]));
     c("WAV: escribe y lee, error < 1/32768", g && l && rr.sr == sr && rr.frames() == 1000 && dmax < 1.0 / 32768 + 1e-6);
     Audio sn; sn.sr = sr; sn.d.resize(sr * 2 * 5); for (size_t i = 0; i < sn.frames(); i++) { float v = 0.1f * std::sin(2 * 3.14159265f * 1000 * i / sr); sn.d[2 * i] = sn.d[2 * i + 1] = v; }

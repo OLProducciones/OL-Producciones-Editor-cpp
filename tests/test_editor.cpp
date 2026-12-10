@@ -18,7 +18,7 @@ int main() {
     c("borrar clip", e.borrar_clip(0, 0) && e.pr.pistas[0].clips.size() == 2);
     c("indices malos no rompen", !e.borrar_clip(5, 0) && !e.borrar_clip(0, 9) && !e.pegar(3, 0));
     e.pr.pistas[0].env_vol = {{0, 0.0}, {44100, -6.0}}; e.pr.marcadores = {{100, "Ñandú \"x\""}}; e.pr.regiones = {{1, 5, "R"}};
-    std::string er; bool g = guardar_proyecto(e.pr, "/tmp/pcpp", er); Proyecto q; bool l = abrir_proyecto(q, "/tmp/pcpp", er);
+    std::string er; bool g = guardar_proyecto(e.pr, ol::ruta_temporal("pcpp"), er); Proyecto q; bool l = abrir_proyecto(q, ol::ruta_temporal("pcpp"), er);
     c("guardar y abrir en C++ conserva todo", g && l && q.pistas[0].clips.size() == 2 && q.pistas[0].env_vol.size() == 2 && q.marcadores[0].second == "Ñandú \"x\"" && q.regiones[0].nombre == "R");
     Audio m1 = e.pr.mezcla(false), m2 = q.mezcla(false); bool igual = m1.d == m2.d && m1.frames() > 0;
     c("la mezcla antes y después de guardar es idéntica", igual);
@@ -72,7 +72,7 @@ int main() {
         c("deshacer devuelve la toma", t.undo() && t.pr.pistas[0].clips[0].toma_nombre == "Toma 1");
         t.toma_borrar(0, 0);
         c("borrar la activa promueve la primera alternativa", t.pr.pistas[0].clips[0].toma_nombre == "plena 500" && t.pr.pistas[0].clips[0].tomas.size() == 1);
-        std::string er; bool g = guardar_proyecto(t.pr, "/tmp/ptomas", er); Proyecto q2; bool l = abrir_proyecto(q2, "/tmp/ptomas", er);
+        std::string er; bool g = guardar_proyecto(t.pr, ol::ruta_temporal("ptomas"), er); Proyecto q2; bool l = abrir_proyecto(q2, ol::ruta_temporal("ptomas"), er);
         c("guardar/abrir conserva las tomas", g && l && q2.pistas[0].clips[0].toma_nombre == "plena 500" && q2.pistas[0].clips[0].tomas.size() == 1 && q2.pistas[0].clips[0].tomas[0].second == "plena 900" && q2.pistas[0].clips[0].tomas[0].first->d == a900->d);
     }
     {   // empujar y ajustar a marcadores
@@ -115,17 +115,17 @@ int main() {
     {   // plantillas de pista
         Pista p; p.nombre = "Voz del informativo"; p.vol_db = -3; p.pan = 0.2; p.fx_nombre = "Voz de radio"; p.eq[0] = 2; p.eq[1] = -1; p.eq[2] = 3; p.env_vol = {{0, -6.0}, {44100, 0.0}};
         std::string er;
-        c("guardar plantilla", guardar_plantilla(p, p.nombre, "/tmp/plantillas_cpp.json", er));
+        c("guardar plantilla", guardar_plantilla(p, p.nombre, ol::ruta_temporal("plantillas_cpp.json"), er));
         std::map<std::string, Pista> pl;
-        c("cargar plantillas", cargar_plantillas("/tmp/plantillas_cpp.json", pl) && pl.count("Voz del informativo"));
+        c("cargar plantillas", cargar_plantillas(ol::ruta_temporal("plantillas_cpp.json"), pl) && pl.count("Voz del informativo"));
         auto& q = pl["Voz del informativo"];
         c("ajustes conservados", q.vol_db == -3 && q.pan == 0.2 && q.fx_nombre == "Voz de radio" && q.eq[0] == 2 && q.eq[2] == 3 && q.env_vol.size() == 2);
         Pista p2; p2.vol_db = -9;
-        guardar_plantilla(p2, "Voz del informativo", "/tmp/plantillas_cpp.json", er);
-        std::map<std::string, Pista> pl2; cargar_plantillas("/tmp/plantillas_cpp.json", pl2);
+        guardar_plantilla(p2, "Voz del informativo", ol::ruta_temporal("plantillas_cpp.json"), er);
+        std::map<std::string, Pista> pl2; cargar_plantillas(ol::ruta_temporal("plantillas_cpp.json"), pl2);
         c("sobrescribe", pl2["Voz del informativo"].vol_db == -9 && pl2.size() == 1);
         std::map<std::string, Pista> pl3;
-        c("archivo ausente da mapa vacío", !cargar_plantillas("/tmp/no_existe_xyz.json", pl3) && pl3.empty());
+        c("archivo ausente da mapa vacío", !cargar_plantillas(ol::ruta_temporal("no_existe_xyz.json"), pl3) && pl3.empty());
     }
     {   // buses: enviar una pista a otra
         Proyecto pr; pr.sr = 44100;
@@ -159,9 +159,9 @@ int main() {
         c("bus: pista silenciada no envía", cero);
         pr.pistas[0].mute = false;
         std::string er;
-        c("bus: guardar", guardar_proyecto(pr, "/tmp/pr_bus_cpp", er));
+        c("bus: guardar", guardar_proyecto(pr, ol::ruta_temporal("pr_bus_cpp"), er));
         Proyecto q;
-        c("bus: abrir conserva el envío", abrir_proyecto(q, "/tmp/pr_bus_cpp", er) && q.pistas[0].destino == 1 && q.pistas[1].destino == -1);
+        c("bus: abrir conserva el envío", abrir_proyecto(q, ol::ruta_temporal("pr_bus_cpp"), er) && q.pistas[0].destino == 1 && q.pistas[1].destino == -1);
         Audio re = q.mezcla(false);
         double dif2 = 0; for (size_t i = 0; i < con_bus.d.size() && i < re.d.size(); i++) dif2 = std::max(dif2, (double)std::fabs(re.d[i] - con_bus.d[i]));
         c("bus: la mezcla reabierta suena igual", dif2 < 1e-5);
@@ -269,7 +269,7 @@ int main() {
         e.pr.pistas[0].esp.delay_on = false; e.pr.pistas[0].esp.rev_on = true; Audio rv = e.pr.mezcla(false);
         c("reverb de pista: cola después del sonido", rv.frames() == seca.frames() && en(rv, 3000, 12000) > 0.01);
         e.pr.pistas[0].esp.delay_on = true; e.pr.pistas[0].esp.delay.izq_ms = 333; e.pr.pistas[0].esp.rev.rt60 = 2.2; e.pr.pistas[0].esp.rev.tamano = 0.8;
-        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, "/tmp/pesp", er) && abrir_proyecto(q, "/tmp/pesp", er);
+        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, ol::ruta_temporal("pesp"), er) && abrir_proyecto(q, ol::ruta_temporal("pesp"), er);
         const auto& z = q.pistas[0].esp;
         c("guardar y abrir conserva delay y reverb de pista", g && z.delay_on && z.rev_on && std::fabs(z.delay.izq_ms - 333) < 1e-9 && std::fabs(z.rev.rt60 - 2.2) < 1e-9 && std::fabs(z.rev.tamano - 0.8) < 1e-9);
         Audio m1 = e.pr.mezcla(false), m2 = q.mezcla(false); c("la mezcla con espacio es idéntica tras abrir", m1.d == m2.d);
@@ -312,16 +312,16 @@ int main() {
         e.pr.pistas[1].envios.clear(); e.pr.pistas[0].mute = true;
         c("pista muda no envía", nivel(e.pr.mezcla(false)) < 1e-6);
         e.pr.pistas[0].mute = false; e.pr.pistas[0].envios[0].nivel_db = -3; e.pr.pistas[0].envios[0].pre = true;
-        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, "/tmp/penv", er) && abrir_proyecto(q, "/tmp/penv", er);
+        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, ol::ruta_temporal("penv"), er) && abrir_proyecto(q, ol::ruta_temporal("penv"), er);
         c("guardar y abrir conserva los envíos", g && q.pistas[0].envios.size() == 1 && q.pistas[0].envios[0].destino == 1 && q.pistas[0].envios[0].pre && std::fabs(q.pistas[0].envios[0].nivel_db + 3) < 1e-9 && q.mezcla(false).d == e.pr.mezcla(false).d);
     }
     {
         Audio a; a.sr = 44100; a.d.resize(2 * 44100); for (int i = 0; i < 44100; i++) a.d[2 * i] = a.d[2 * i + 1] = 0.3f * (float)std::sin(i * 0.05);
-        std::string er; Audio b16, b24, b32; bool o1 = exportar_wav("/tmp/e16.wav", a, 16, er) && leer_audio("/tmp/e16.wav", b16, er), o2 = exportar_wav("/tmp/e24.wav", a, 24, er) && leer_audio("/tmp/e24.wav", b24, er), o3 = exportar_wav("/tmp/e32.wav", a, 32, er) && leer_audio("/tmp/e32.wav", b32, er);
+        std::string er; Audio b16, b24, b32; bool o1 = exportar_wav(ol::ruta_temporal("e16.wav"), a, 16, er) && leer_audio(ol::ruta_temporal("e16.wav"), b16, er), o2 = exportar_wav(ol::ruta_temporal("e24.wav"), a, 24, er) && leer_audio(ol::ruta_temporal("e24.wav"), b24, er), o3 = exportar_wav(ol::ruta_temporal("e32.wav"), a, 32, er) && leer_audio(ol::ruta_temporal("e32.wav"), b32, er);
         auto maxerr = [&](const Audio& x) { double m = 0; for (size_t i = 0; i < a.d.size() && i < x.d.size(); i++) m = std::max(m, (double)std::fabs(a.d[i] - x.d[i])); return m; };
         c("exportar wav 16, 24 y 32 y volver a leer", o1 && o2 && o3 && b16.frames() == 44100 && b24.frames() == 44100 && b32.frames() == 44100);
         c("error de cuantización: 16 bits < 4e-5, 24 bits < 2e-7, 32 bits exacto", maxerr(b16) < 4e-5 && maxerr(b24) < 2e-7 && maxerr(b32) == 0.0);
-        printf("  err16=%g err24=%g\n", maxerr(b16), maxerr(b24)); c("formato inválido falla", !exportar_wav("/tmp/e.wav", a, 8, er));
+        printf("  err16=%g err24=%g\n", maxerr(b16), maxerr(b24)); c("formato inválido falla", !exportar_wav(ol::ruta_temporal("e.wav"), a, 8, er));
         Audio r = audio_recortar(a, 1000, 3000); c("recortar da 2000 muestras desde la 1000", r.frames() == 2000 && r.d[0] == a.d[2000] && audio_recortar(a, 50000, 60000).frames() == 0 && audio_recortar(a, 44000, 99999).frames() == 100);
         Audio v; v.sr = 44100; v.d.resize(2 * 44100 * 6); for (size_t i = 0; i < v.d.size() / 2; i++) v.d[2 * i] = v.d[2 * i + 1] = 0.05f * (float)std::sin(i * 0.07) + 0.03f * (float)std::sin(i * 0.31);
         double antes = sonoridad_lufs(v), g = normalizar_lufs(v, -16.0, -1.0), despues = sonoridad_lufs(v);
@@ -381,10 +381,10 @@ int main() {
         c("compresor apagado no cambia nada", std::fabs(nivel(e.pr.mezcla(false)) - 0.6) < 0.002);
         // guardar y abrir conserva carpetas, canales y compresores
         e.pr.pistas[a].padre = carpeta; e.pr.pistas[a].canales = 2; e.pr.pistas[a].comps.clear(); Comp c3; c3.on = true; c3.umbral = -30; c3.razon = 6; e.pr.pistas[a].comps.push_back(c3);
-        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, "/tmp/pcarp", er) && abrir_proyecto(q, "/tmp/pcarp", er);
+        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, ol::ruta_temporal("pcarp"), er) && abrir_proyecto(q, ol::ruta_temporal("pcarp"), er);
         c("guardar y abrir conserva carpeta, canales y compresores", g && q.pistas[a].padre == carpeta && q.pistas[carpeta].es_carpeta && q.pistas[a].canales == 2 &&
           q.pistas[a].comps.size() == 1 && q.pistas[a].comps[0].on && std::fabs(q.pistas[a].comps[0].umbral + 30) < 1e-9 && std::fabs(q.pistas[a].comps[0].razon - 6) < 1e-9 && q.mezcla(false).d == e.pr.mezcla(false).d);
-        c("el proyecto sin carpetas ni compresores tambien se guarda y abre", [] { Proyecto p; p.pistas.push_back(Pista()); std::string er; Proyecto q; return guardar_proyecto(p, "/tmp/pvacio", er) && abrir_proyecto(q, "/tmp/pvacio", er) && q.pistas.size() == 1 && q.pistas[0].padre == -1 && q.pistas[0].comps.empty(); }());
+        c("el proyecto sin carpetas ni compresores tambien se guarda y abre", [] { Proyecto p; p.pistas.push_back(Pista()); std::string er; Proyecto q; return guardar_proyecto(p, ol::ruta_temporal("pvacio"), er) && abrir_proyecto(q, ol::ruta_temporal("pvacio"), er) && q.pistas.size() == 1 && q.pistas[0].padre == -1 && q.pistas[0].comps.empty(); }());
     }
 
     {   // T2: M-Proces y multibanda con deslizadores, por pista
@@ -414,7 +414,7 @@ int main() {
         MB mb2 = e.pr.pistas[0].mb; for (int k = 0; k < 5; k++) mb2.banda[k].makeup = 0; mb2.agc_on = false;
         e.pr.pistas[0].mb = mb2;
         c("multibanda sin compensacion ni AGC baja el nivel", rms(e.pr.mezcla(false)) < mb);
-        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, "/tmp/pmp", er) && abrir_proyecto(q, "/tmp/pmp", er);
+        std::string er; Proyecto q; bool g = guardar_proyecto(e.pr, ol::ruta_temporal("pmp"), er) && abrir_proyecto(q, ol::ruta_temporal("pmp"), er);
         c("guardar y abrir conserva M-Proces y multibanda", g && q.pistas[0].mb_on && !q.pistas[0].mb.agc_on && std::fabs(q.pistas[0].mb.banda[2].makeup) < 1e-9 &&
           std::fabs(q.pistas[0].mb.cruce[1] - e.pr.pistas[0].mb.cruce[1]) < 1e-9 && q.mezcla(false).d == e.pr.mezcla(false).d);
     }
@@ -434,15 +434,15 @@ int main() {
         // un WAV cualquiera como impulso: dos golpes, el segundo a 150 ms y más flojo
         Audio ir; ir.sr = 44100; ir.d.assign(2 * 44100 / 2, 0.f);
         ir.d[0] = ir.d[1] = 1.f; size_t k2 = (size_t)(0.15 * 44100); ir.d[2 * k2] = ir.d[2 * k2 + 1] = 0.5f;
-        std::string er; c("se puede escribir el WAV que hace de impulso", escribir_wav("/tmp/impulso.wav", ir, er));
+        std::string er; c("se puede escribir el WAV que hace de impulso", escribir_wav(ol::ruta_temporal("impulso.wav"), ir, er));
         pr.pistas[0].rv = RvParams(); RvModulo am; am.tipo = RvTipo::Archivo; am.largo_ms = 5000; pr.pistas[0].rv.modulos = {am};
         pr.pistas[0].rv.wet_db = 0; pr.pistas[0].rv.dry_db = -60;
-        auto ir2 = std::make_shared<Audio>(); c("se puede leer el WAV del impulso", leer_audio("/tmp/impulso.wav", *ir2, er));
-        pr.pistas[0].rv_ir = ir2; pr.pistas[0].rv_ir_ruta = "/tmp/impulso.wav"; pr.pistas[0].rv_on = true;
+        auto ir2 = std::make_shared<Audio>(); c("se puede leer el WAV del impulso", leer_audio(ol::ruta_temporal("impulso.wav"), *ir2, er));
+        pr.pistas[0].rv_ir = ir2; pr.pistas[0].rv_ir_ruta = ol::ruta_temporal("impulso.wav"); pr.pistas[0].rv_on = true;
         Audio con_ir = pr.mezcla(false);
         double en_eco = 0; size_t pos_eco = (size_t)(0.15 * 44100) + 10; for (size_t i = pos_eco; i < pos_eco + 200; i++) en_eco = std::max(en_eco, (double)std::fabs(con_ir.d[2 * i]));
         c("el eco del WAV aparece a los 150 milisegundos", en_eco > 0.05);
-        Proyecto q; bool g = guardar_proyecto(pr, "/tmp/prv", er) && abrir_proyecto(q, "/tmp/prv", er);
+        Proyecto q; bool g = guardar_proyecto(pr, ol::ruta_temporal("prv"), er) && abrir_proyecto(q, ol::ruta_temporal("prv"), er);
         FILE* fi = fopen("/tmp/prv/impulso00.wav", "rb"); bool hay_archivo = fi != nullptr; if (fi) fclose(fi);
         c("guardar copia el impulso dentro del proyecto y al abrir se vuelve a cargar", g && hay_archivo && q.pistas[0].rv_ir_ruta == "impulso00.wav" && q.pistas[0].rv_ir && q.pistas[0].rv_ir->frames() == ir2->frames());
         c("el proyecto abierto suena igual que el original", q.mezcla(false).d == pr.mezcla(false).d);

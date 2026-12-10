@@ -74,8 +74,8 @@ int main() {
         int64_t largo = e.pr.pistas[0].clips[0].largo;
         double p0 = pico(*e.pr.pistas[0].clips[0].fuente);
         std::string err;
-        bool g = guardar_proyecto(e.pr, "/tmp/ol-clipfx", err);
-        Proyecto q; bool ab = g && abrir_proyecto(q, "/tmp/ol-clipfx", err);
+        bool g = guardar_proyecto(e.pr, ol::ruta_temporal("ol-clipfx"), err);
+        Proyecto q; bool ab = g && abrir_proyecto(q, ol::ruta_temporal("ol-clipfx"), err);
         c("clip: el proyecto guarda el clip procesado", ab && q.pistas[0].clips[0].largo == largo && std::fabs(pico(*q.pistas[0].clips[0].fuente) - p0) < 1e-3);
     }
     printf("\n%d bien, %d mal\n", ok, mal);

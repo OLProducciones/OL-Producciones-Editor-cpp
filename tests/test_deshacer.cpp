@@ -17,7 +17,7 @@ static void c(const char* n, bool v) { printf("%s %s\n", v ? "OK  " : "FALLA", n
 // huella del proyecto guardado: el texto y el contenido de cada archivo de audio,
 // asi se detectan tambien los cambios que se hacen dentro del audio del clip
 static std::string foto(const Proyecto& pr) {
-    const char* dir = "/tmp/ol_deshacer";
+    std::string dir = ol::ruta_temporal("ol_deshacer");
     std::error_code ec; std::filesystem::remove_all(dir, ec);
     std::string er;
     if (!guardar_proyecto(pr, dir, er)) return "ERROR " + er;

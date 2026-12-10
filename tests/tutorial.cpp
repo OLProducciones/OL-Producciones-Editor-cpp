@@ -28,7 +28,7 @@ static Audio musica_s(double dur) {   // acordes con armonicos y un pulso suave
 }
 static void nivel(Audio& a, double rms_db_obj) { double e = 0; for (size_t i = 0; i < a.frames(); i++) e += (double)a.d[2 * i] * a.d[2 * i]; double r = 10 * std::log10(e / a.frames() + 1e-14), k = std::pow(10.0, (rms_db_obj - r) / 20); for (auto& v : a.d) v = (float)(v * k); }
 int main(int argc, char** argv) {
-    std::string out = argc > 1 ? argv[1] : "/tmp/audio_prueba"; std::string err;
+    std::string out = argc > 1 ? argv[1] : ol::ruta_temporal("audio_prueba"); std::string err;
     Audio v = vozs(20), m = musica_s(20);
     nivel(v, -34);   // voz floja, a proposito
     nivel(m, -18);   // musica fuerte

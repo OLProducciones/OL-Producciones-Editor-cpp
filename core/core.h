@@ -12,6 +12,13 @@
 
 namespace ol {
 
+// Carpeta temporal del sistema: las pruebas guardan ahi sus archivos, y asi funcionan en Windows y en Linux.
+inline std::string ruta_temporal(const std::string& nombre) {
+    std::error_code ec; auto dir = std::filesystem::temp_directory_path(ec);
+    if (ec || dir.empty()) return nombre;
+    return (dir / nombre).string();
+}
+
 struct Audio {                    // estereo entrelazado en float, sr muestras por segundo
     int sr = 44100;
     std::vector<float> d;         // L,R,L,R...
