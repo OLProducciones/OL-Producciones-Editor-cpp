@@ -86,7 +86,7 @@ int main() {
         c("migración: en silencio de voz sube igual (+-0.3 dB)", std::fabs(rms_db(a, 5, 5.9) - rms_db(b, 5, 5.9)) < 0.3);
         std::string er2; guardar_proyecto(mig, ol::ruta_temporal("pr_duck2"), er2); Proyecto m2; abrir_proyecto(m2, ol::ruta_temporal("pr_duck2"), er2);
         c("migración: guardar y reabrir no duplica ni cambia nada", m2.pistas[1].sc.on && m2.pistas[1].sc.umbral == -40 && m2.pistas[1].sc.tope == 12 && m2.mezcla(false).d == mig.mezcla(false).d);
-        FILE* f = fopen("/tmp/pr_duck2/proyecto.json", "rb"); std::string t; char buf[4096]; size_t n; while ((n = fread(buf, 1, 4096, f)) > 0) t.append(buf, n); fclose(f);
+        FILE* f = fopen(ol::ruta_temporal("pr_duck2/proyecto.json").c_str(), "rb"); std::string t; char buf[4096]; size_t n; while ((n = fread(buf, 1, 4096, f)) > 0) t.append(buf, n); fclose(f);
         c("compatibilidad: el proyecto sigue trayendo el auto duck para el Editor de Python", t.find("\"duck\":{\"on\":true") != std::string::npos);
     }
     {   // proyecto sin compresor: nada cambia

@@ -1,5 +1,7 @@
 // Auto-prueba del programa: revisa por dentro que lo importante sigue funcionando.
 #include "instalador.h"
+#include <chrono>
+#include <thread>
 #include "paquete.h"
 #include <cmath>
 #ifndef M_PI
@@ -180,7 +182,11 @@ std::vector<PruebaAuto> auto_prueba(const std::string& carpeta_temporal) {
             carpeta_destino("C:/Users/Osvaldo/AppData/Local") == "C:/Users/Osvaldo/AppData/Local/Programs/ol producciones editor de audio" &&
             carpeta_destino("C:/Users/Osvaldo/AppData/Local/") == "C:/Users/Osvaldo/AppData/Local/Programs/ol producciones editor de audio");
 
-    std::filesystem::remove_all(base, ec);
+    // En Windows un archivo recien cerrado puede tardar un instante en soltarse: se intenta tres veces
+    for (int intento = 0; intento < 3 && std::filesystem::exists(base, ec); intento++) {
+        std::filesystem::remove_all(base, ec);
+        if (std::filesystem::exists(base, ec)) std::this_thread::sleep_for(std::chrono::milliseconds(80));
+    }
     return v;
 }
 

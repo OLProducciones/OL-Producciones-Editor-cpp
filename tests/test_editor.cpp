@@ -443,7 +443,7 @@ int main() {
         double en_eco = 0; size_t pos_eco = (size_t)(0.15 * 44100) + 10; for (size_t i = pos_eco; i < pos_eco + 200; i++) en_eco = std::max(en_eco, (double)std::fabs(con_ir.d[2 * i]));
         c("el eco del WAV aparece a los 150 milisegundos", en_eco > 0.05);
         Proyecto q; bool g = guardar_proyecto(pr, ol::ruta_temporal("prv"), er) && abrir_proyecto(q, ol::ruta_temporal("prv"), er);
-        FILE* fi = fopen("/tmp/prv/impulso00.wav", "rb"); bool hay_archivo = fi != nullptr; if (fi) fclose(fi);
+        FILE* fi = fopen(ol::ruta_temporal("prv/impulso00.wav").c_str(), "rb"); bool hay_archivo = fi != nullptr; if (fi) fclose(fi);
         c("guardar copia el impulso dentro del proyecto y al abrir se vuelve a cargar", g && hay_archivo && q.pistas[0].rv_ir_ruta == "impulso00.wav" && q.pistas[0].rv_ir && q.pistas[0].rv_ir->frames() == ir2->frames());
         c("el proyecto abierto suena igual que el original", q.mezcla(false).d == pr.mezcla(false).d);
         c("los preajustes de ReaVerb son cinco y distintos", rv_presets().size() == 5 && rv_preset("Hall").modulos[0].largo_ms != rv_preset("Plate").modulos[0].largo_ms);
