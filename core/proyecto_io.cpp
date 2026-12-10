@@ -193,7 +193,7 @@ bool guardar_proyecto(const Proyecto& pr, const std::string& carpeta, std::strin
                 if (copiar_fichero(ir_guardar, carpeta + "/" + nm)) ir_guardar = nm; }
         }
         auto env = [](const std::vector<Punto>& v) { J a; a.t = J::A; for (auto& q : v) { J t; t.t = J::A; t.a = {num((double)q.first), num(q.second)}; a.a.push_back(t); } return a; };
-        pm.o = {{"n", str(p.nombre)}, {"vol", num(p.vol_db)}, {"pan", num(p.pan)}, {"mute", bol(p.mute)}, {"solo", bol(p.solo)}, {"armada", bol(p.armada)}, {"fx", parse_raw(p.fx_json)}, {"eq", parse_raw(p.eq_json)}, {"ev", env(p.env_vol)}, {"ep", env(p.env_pan)}, {"dest", p.destino < 0 ? J{} : num(p.destino)}, {"padre", p.padre < 0 ? J{} : num(p.padre)}, {"carpeta", bol(p.es_carpeta)}, {"can", num(p.canales)}, {"mp", mp_json(p.mp)}, {"rv", rv_json(p.rv, p.rv_on, ir_guardar)}, {"mb", mb_json(p.mb, p.mb_on)}, {"comps", comps_json(p.comps)}, {"sc", sc_json(p.sc)}, {"esp", esp_json(p.esp)}, {"envios", envios_json(p.envios)}, {"clips", clips}};
+        pm.o = {{"n", str(p.nombre)}, {"vol", num(p.vol_db)}, {"pan", num(p.pan)}, {"mute", bol(p.mute)}, {"solo", bol(p.solo)}, {"armada", bol(p.armada)}, {"monitor", bol(p.monitor)}, {"fx", parse_raw(p.fx_json)}, {"eq", parse_raw(p.eq_json)}, {"ev", env(p.env_vol)}, {"ep", env(p.env_pan)}, {"dest", p.destino < 0 ? J{} : num(p.destino)}, {"padre", p.padre < 0 ? J{} : num(p.padre)}, {"carpeta", bol(p.es_carpeta)}, {"can", num(p.canales)}, {"mp", mp_json(p.mp)}, {"rv", rv_json(p.rv, p.rv_on, ir_guardar)}, {"mb", mb_json(p.mb, p.mb_on)}, {"comps", comps_json(p.comps)}, {"sc", sc_json(p.sc)}, {"esp", esp_json(p.esp)}, {"envios", envios_json(p.envios)}, {"clips", clips}};
         pistas.a.push_back(pm);
     }
     J marc; marc.t = J::A; for (auto& m : pr.marcadores) { J t; t.t = J::A; t.a = {num((double)m.first), str(m.second)}; marc.a.push_back(t); }
@@ -229,6 +229,7 @@ bool abrir_proyecto(Proyecto& pr, const std::string& carpeta, std::string& error
         if (auto d = pm.get("dest")) p.destino = d->t == J::N ? -1 : (int)d->n;
         if (auto d = pm.get("padre")) p.padre = d->t == J::N ? -1 : (int)d->n;
         p.es_carpeta = pm.bol("carpeta", false);
+        p.monitor = pm.bol("monitor", false);
         p.canales = (int)pm.num("can", 0);
         if (auto s = pm.get("mp")) if (s->t == J::O) { MProces& m = p.mp; m.on = s->bol("on", false); m.hp_hz = s->num("hp", 80); m.graves = s->num("gr", 0); m.medios = s->num("me", 0); m.agudos = s->num("ag", 0);
             m.umbral = s->num("um", -22); m.razon = s->num("rz", 3.5); m.makeup = s->num("mk", 5); m.techo = s->num("te", -1); }
@@ -301,21 +302,23 @@ bool cargar_plantillas(const std::string& ruta, std::map<std::string, Pista>& ou
 }
 
 // ---------- edicion ----------
-void Editor::guardar_estado() { deshacer.push_back({pr, sel_ini, sel_fin}); if (deshacer.size() > 100) deshacer.erase(deshacer.begin()); rehacer.clear(); modificado = true; pasos++; }
+void Editor::guardar_estado() { deshacer.push_back({pr, sel_ini, sel_fin, cursor}); if (deshacer.size() > 100) deshacer.erase(deshacer.begin()); rehacer.clear(); modificado = true; pasos++; }
 void Editor::descartar_ultimo_paso() {
     if (deshacer.empty()) return;
     deshacer.pop_back(); pasos--; modificado = (pasos != pasos_guardados);
 }
 bool Editor::undo() {
     if (deshacer.empty()) return false;
-    rehacer.push_back({pr, sel_ini, sel_fin});
+    rehacer.push_back({pr, sel_ini, sel_fin, cursor});
     pr = deshacer.back().pr; sel_ini = deshacer.back().sel_ini; sel_fin = deshacer.back().sel_fin;
+    if (deshacer.back().cursor >= 0) cursor = deshacer.back().cursor;
     deshacer.pop_back(); pasos--; modificado = (pasos != pasos_guardados); return true;
 }
 bool Editor::redo() {
     if (rehacer.empty()) return false;
-    deshacer.push_back({pr, sel_ini, sel_fin});
+    deshacer.push_back({pr, sel_ini, sel_fin, cursor});
     pr = rehacer.back().pr; sel_ini = rehacer.back().sel_ini; sel_fin = rehacer.back().sel_fin;
+    if (rehacer.back().cursor >= 0) cursor = rehacer.back().cursor;
     rehacer.pop_back(); pasos++; modificado = (pasos != pasos_guardados); return true;
 }
 static bool ok_idx(const Editor& e, int p, int c = 0) { return p >= 0 && p < (int)e.pr.pistas.size() && c >= 0 && (c == 0 || c < (int)e.pr.pistas[p].clips.size()); }

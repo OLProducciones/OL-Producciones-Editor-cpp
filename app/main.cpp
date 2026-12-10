@@ -115,11 +115,15 @@ static int clip_sel() { return (int)SendMessageW(g_lc, LB_GETCURSEL, 0, 0); }
 static int pista_i() { return (int)SendMessageW(g_lp, LB_GETCURSEL, 0, 0); }
 static void tras_editar(const wchar_t* msg) { int i = pista_i(), c = clip_sel(); refrescar(); if (i >= 0) SendMessageW(g_lp, LB_SETCURSEL, std::min<int>(i, (int)g_pr.pistas.size() - 1), 0); refrescar_clips(); if (c >= 0 && SendMessageW(g_lc, LB_GETCOUNT, 0, 0) > 0) SendMessageW(g_lc, LB_SETCURSEL, std::min<int>(c, (int)SendMessageW(g_lc, LB_GETCOUNT, 0, 0) - 1), 0); decir(msg); }
 static void cmd_undo() {
+    g_ed.cursor = g_cur;
     if (!g_ed.undo()) { decir(L"No hay nada que deshacer."); return; }
+    g_cur = std::max<int64_t>(0, std::min(g_ed.cursor, (int64_t)g_pr.largo()));
     tras_editar(g_ed.hay_seleccion() ? (L"Deshecho. Selección de " + pos_txt(g_ed.sel_ini) + L" a " + pos_txt(g_ed.sel_fin) + L".").c_str() : L"Deshecho.");
 }
 static void cmd_redo() {
+    g_ed.cursor = g_cur;
     if (!g_ed.redo()) { decir(L"No hay nada que rehacer."); return; }
+    g_cur = std::max<int64_t>(0, std::min(g_ed.cursor, (int64_t)g_pr.largo()));
     tras_editar(g_ed.hay_seleccion() ? (L"Rehecho. Selección de " + pos_txt(g_ed.sel_ini) + L" a " + pos_txt(g_ed.sel_fin) + L".").c_str() : L"Rehecho.");
 }
 static void cmd_copiar() { if (g_ed.hay_seleccion()) { decir(g_ed.seleccion_copiar(pista_i()) ? L"Selección copiada." : L"No hay audio en la selección de esta pista."); return; } if (g_ed.copiar_clip(pista_i(), clip_sel())) decir(L"Clip copiado."); else decir(L"No hay clip elegido."); }
@@ -240,7 +244,7 @@ static void cmd_toma(int dir) {
     else decir(L"Este clip no tiene tomas alternativas.");
 }
 static void mover_cursor(int64_t nuevo, const wchar_t* pref = L"") {
-    int64_t fin = (int64_t)g_pr.largo(); g_cur = std::max<int64_t>(0, std::min(nuevo, fin));
+    int64_t fin = (int64_t)g_pr.largo(); g_cur = std::max<int64_t>(0, std::min(nuevo, fin)); g_ed.cursor = g_cur;
     if (g_toca) { reproducir(); return; }
     decir(std::wstring(pref) + pos_txt(g_cur));
 }
@@ -326,6 +330,9 @@ static void monitor_cerrar();
 static void monitor_entrada_cerrar();
 static bool monitor_entrada_abrir();
 static bool monitor_poner(bool on);
+static int pistas_en_monitor();
+static void aplicar_monitor();
+static void cmd_monitor();
 static void monitor_abrir(int sr) {
     monitor_cerrar();
     WAVEFORMATEX f{}; f.wFormatTag = WAVE_FORMAT_PCM; f.nChannels = 2; f.nSamplesPerSec = sr; f.wBitsPerSample = 16; f.nBlockAlign = 4; f.nAvgBytesPerSec = sr * 4;
@@ -371,11 +378,13 @@ static void cmd_entrada() {
     if (g_entrada_disp >= (int)ms.size()) g_entrada_disp = 0;
     std::vector<Desl> d = {{L"Micrófono", 0, (double)(ms.size() - 1), 1, (double)g_entrada_disp, [ms](double v) { int n = (int)(v + 0.5); return ms[n < 0 ? 0 : n >= (int)ms.size() ? (int)ms.size() - 1 : n]; }},
                            {L"Canal de entrada para grabar", 0, 3, 1, (double)g_entrada_canales, [](double v) { return std::wstring(canales_txt((int)(v + 0.5))); }}};
-    std::vector<Casilla> cs; cs.push_back({L"Escuchar el micrófono por los parlantes mientras grabás, con auriculares para que no acople", g_monitor});
+    int pi = pista_i();
+    bool en_monitor = pi >= 0 && pi < (int)g_pr.pistas.size() && g_pr.pistas[pi].monitor;
+    std::vector<Casilla> cs; cs.push_back({L"Monitor de la pista elegida: escuchar el micrófono por los parlantes, con auriculares para que no acople (igual que F8)", en_monitor});
     ventana_deslizadores(g_win, L"Entrada de audio", d, cs, [](int i, double v) { if (i == 0) g_entrada_disp = (int)(v + 0.5); else g_entrada_canales = (int)(v + 0.5); },
-                         [](int, bool on) { monitor_poner(on); });
+                         [](int, bool on) { bool ahora = pistas_en_monitor() > 0; if (on != ahora) cmd_monitor(); });
     std::vector<std::wstring> ms2 = microfonos();
-    decir(L"Micrófono: " + ms2[g_entrada_disp < (int)ms2.size() ? g_entrada_disp : 0] + L". Canal: " + canales_txt(g_entrada_canales) + (g_monitor ? L". Monitoreo encendido." : L". Monitoreo apagado."));
+    decir(L"Micrófono: " + ms2[g_entrada_disp < (int)ms2.size() ? g_entrada_disp : 0] + L". Canal: " + canales_txt(g_entrada_canales) + (pistas_en_monitor() ? L". Hay " + std::to_wstring(pistas_en_monitor()) + L" en monitor." : L". Ninguna pista en monitor."));
 }
 // ---- grabar (R o Control R): micrófono por defecto, 16 bits estéreo; al parar crea una pista con la toma en el cursor ----
 static HWAVEIN g_wi; static WAVEHDR g_hr[4]; static std::vector<int16_t> g_hrbuf[4]; static std::vector<int16_t> g_rec; static bool g_grab = false; static int64_t g_rec_ini = 0; static int g_rec_sr = 44100;
@@ -463,19 +472,37 @@ static void monitor_datos(WAVEHDR* h) {   // llega audio del micrófono cuando s
     size_t n = h->dwBytesRecorded / 2; if (n && g_monitor) monitor_escribir((int16_t*)h->lpData, n);
     if (g_mwi) waveInAddBuffer(g_mwi, h, sizeof(WAVEHDR));
 }
-static bool monitor_poner(bool on) {   // enciende o apaga el monitoreo y avisa por voz
+static bool monitor_poner(bool on) {   // abre o cierra el audio del monitoreo; el aviso por voz lo da el comando
     if (on) {
         if (g_grab) monitor_abrir(g_rec_sr);
         else if (!monitor_entrada_abrir()) { g_monitor = false; return false; }
         g_monitor = true;
-        decir(L"Monitoreo encendido. Se escucha el micrófono por los parlantes; con auriculares no acopla.");
     } else {
         g_monitor = false; monitor_entrada_cerrar(); monitor_cerrar();
-        decir(L"Monitoreo apagado.");
     }
     return true;
 }
-static void cmd_monitor() { monitor_poner(!g_monitor); }   // F8, como Reaper
+static int pistas_en_monitor() { int n = 0; for (auto& q : g_pr.pistas) if (q.monitor && !q.es_carpeta) n++; return n; }
+static void aplicar_monitor() {   // suena si alguna pista tiene el monitor encendido, como Reaper
+    bool quiere = g_pr.hay_monitor();
+    if (quiere && !g_monitor) monitor_poner(true);
+    else if (!quiere && g_monitor) monitor_poner(false);
+}
+static void cmd_monitor() {   // F8: prende o apaga el monitor de la pista elegida
+    int pi = pista_i();
+    if (pi < 0 || pi >= (int)g_pr.pistas.size()) { decir(L"No hay pista elegida."); return; }
+    Pista& p = g_pr.pistas[pi];
+    if (p.es_carpeta) { decir(L"Esa es una carpeta, no una pista con entrada."); return; }
+    p.monitor = !p.monitor;
+    aplicar_monitor(); bool sono = g_monitor;
+    int n = pistas_en_monitor();
+    std::wstring s = L"Monitor de la pista " + w(p.nombre) + (p.monitor ? L" encendido." : L" apagado.");
+    if (p.monitor && !sono) s += L" No pude abrir la entrada de audio.";
+    if (n == 0) s += L" Ninguna pista queda en monitor.";
+    else if (n == 1) s += L" Hay 1 pista en monitor.";
+    else s += L" Hay " + std::to_wstring(n) + L" pistas en monitor.";
+    decir(s);
+}
 static void cmd_duracion() { decir(L"El proyecto dura " + tiempo((double)g_pr.largo() / g_pr.sr) + L"."); }
 static void cmd_queda() { decir(L"Estás en " + pos_txt(g_cur) + L". Quedan " + tiempo((double)std::max<int64_t>(0, (int64_t)g_pr.largo() - g_cur) / g_pr.sr) + L"."); }
 static void cmd_guardar() {
@@ -494,7 +521,7 @@ static void cmd_abrir() {
     if (!GetOpenFileNameW(&o)) { decir(L"Abrir cancelado."); return; }
     std::string d = u8(ruta); size_t k = d.find_last_of("\\/"); d = k == std::string::npos ? "." : d.substr(0, k);
     Proyecto p; std::string err; if (!abrir_proyecto(p, d, err)) { decir(L"Error: " + w(err)); return; }
-    g_ed = Editor(); g_ed.pr = p; g_carpeta = d; refrescar(); refrescar_clips(); decir(L"Proyecto abierto, " + std::to_wstring(g_pr.pistas.size()) + L" pistas.");
+    g_ed = Editor(); g_ed.pr = p; g_carpeta = d; refrescar(); refrescar_clips(); aplicar_monitor(); decir(L"Proyecto abierto, " + std::to_wstring(g_pr.pistas.size()) + L" pistas.");
 }
 
 
@@ -504,7 +531,7 @@ static bool seguro_continuar() {
 }
 static void cmd_nuevo() {
     if (!seguro_continuar()) return;
-    detener(false); g_ed = Editor(); g_carpeta.clear(); g_cur = 0; refrescar(); refrescar_clips(); decir(L"Proyecto nuevo.");
+    detener(false); g_ed = Editor(); g_carpeta.clear(); g_cur = 0; refrescar(); refrescar_clips(); aplicar_monitor(); decir(L"Proyecto nuevo.");
 }
 static void cmd_guardar_como() { std::string v = g_carpeta; g_carpeta.clear(); std::string antes = v; cmd_guardar(); if (g_carpeta.empty()) g_carpeta = antes; }
 static void cmd_renombrar() {
@@ -834,7 +861,7 @@ static void cmd_del_pista() {
     if (pi < 0 || pi >= (int)g_pr.pistas.size()) { decir(L"No hay pista elegida."); return; }
     std::wstring nombre = w(g_pr.pistas[pi].nombre);
     if (!g_ed.borrar_pista(pi)) { decir(L"No pude borrar la pista."); return; }
-    refrescar();
+    refrescar(); aplicar_monitor();
     decir(L"Pista " + nombre + L" eliminada. Quedan " + std::to_wstring((int)g_pr.pistas.size()) + L". Control Z la devuelve.");
 }
 static void cmd_congelar(bool congelar) {
@@ -1681,7 +1708,7 @@ static std::vector<Accion> acciones() {
         {L"Decir todo el proyecto de un vistazo", L"Control 0", [] { cmd_ver_todo(); }},
         {L"Ir a la última grabación", L"W", [] { cmd_ir_grabacion(); }},
         {L"Armar o desarmar la pista para grabar", L"F7", [] { cmd_armar_pista(); }},
-        {L"Monitoreo del micrófono, apagar o encender", L"F8", [] { cmd_monitor(); }},
+        {L"Monitor de la pista elegida, prender o apagar", L"F8", [] { cmd_monitor(); }},
         {L"Repetir el último efecto en el clip elegido", L"Control F", [] { cmd_repetir_efecto(); }},
         {L"Insertar un wipe", L"menú Clip", [] { cmd_insertar_wipe(); }},
         {L"Abrir la carpeta de wipes", L"menú Clip", [] { cmd_carpeta_wipes(); }},
@@ -1971,6 +1998,7 @@ static WNDPROC g_viejo_lp, g_viejo_lc;
 static LRESULT CALLBACK sub_lista(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     UINT m_orig = m; if (m == WM_SYSKEYDOWN) m = WM_KEYDOWN;   // las teclas con Alt llegan como SYSKEYDOWN; se tratan igual
     WNDPROC viejo = h == g_lp ? g_viejo_lp : g_viejo_lc;
+    if (m == WM_KEYDOWN) g_ed.cursor = g_cur;   // el deshacer guarda el cursor junto con cada paso
     if (m == WM_KEYDOWN && !g_teclas.empty()) {   // primero las teclas que el usuario reasignó
         int mods = (GetKeyState(VK_CONTROL) & 0x8000 ? 1 : 0) + (GetKeyState(VK_MENU) & 0x8000 ? 2 : 0);
         int combo = (int)wp + 1000 * mods;
@@ -2094,7 +2122,7 @@ static LRESULT CALLBACK sub_lista(HWND h, UINT m, WPARAM wp, LPARAM lp) {
 static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM wp, LPARAM lp) {
     switch (m) {
     case WM_SIZE: { RECT r; GetClientRect(h, &r); int hh = (r.bottom - 30) / 2; MoveWindow(g_lp, 10, 10, r.right - 20, hh, TRUE); MoveWindow(g_lc, 10, 20 + hh, r.right - 20, hh, TRUE); return 0; }
-    case WM_COMMAND:
+    case WM_COMMAND: g_ed.cursor = g_cur;
         switch (LOWORD(wp)) {
         case M_COLCHON: cmd_colchon(); break;
         case M_NORMA: cmd_norma(); break;

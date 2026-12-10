@@ -271,6 +271,19 @@ int main() {
         bool sigue = e.modificado;
         c("rehacer y volver a editar marca cambios otra vez", otra_vez && sigue);
     }
+    // el cursor tambien vuelve: deshacer y rehacer lo devuelven, como en Reaper
+    {
+        Editor e; e.pr.sr = 1000;
+        auto tono = [] { auto a = std::make_shared<Audio>(); a->sr = 1000; a->d.assign(2 * 4000, 0.2f); return a; };
+        Pista p; p.nombre = "voz"; Clip c1; c1.inicio = 0; c1.fuente = tono(); c1.largo = 4000; p.clips = {c1};
+        e.pr.pistas = {p};
+        e.cursor = 1500;
+        c("deshacer: el cursor se guarda con el paso", e.dividir(0, 1500) && e.deshacer.size() == 1);
+        e.cursor = 3800;                       // el cursor se mueve despues de editar
+        c("deshacer: vuelve el cursor de antes de la edicion", e.undo() && e.cursor == 1500);
+        c("rehacer: vuelve el cursor de antes de deshacer", e.redo() && e.cursor == 3800);
+        c("deshacer otra vez deja el cursor otra vez", e.undo() && e.cursor == 1500);
+    }
     printf("\nRESULTADO: %d ok, %d fallas\n", ok, mal);
     return mal ? 1 : 0;
 }

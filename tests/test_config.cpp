@@ -78,6 +78,12 @@ int main() {
         Config treinta; config_leer("cfg=2\naviso=30\n", treinta);
         c("config: el aviso de 30 segundos se lee bien", treinta.aviso_s == 30);
     }
+    {   // primer arranque en una maquina limpia: sin archivo de configuracion quedan los valores de fabrica
+        Config vacia; bool algo = config_leer("", vacia);
+        c("primer arranque: sin configuracion quedan los valores de fabrica", !algo && vacia.aviso_s == 30 && vacia.paso_s == 0.1 && vacia.intervalo_min > 0 && vacia.teclas.empty());
+        Config ida; config_leer(config_serializar(Config()), ida);
+        c("primer arranque: lo de fabrica se guarda y vuelve igual", ida.aviso_s == 30 && ida.paso_s == 0.1 && ida.cfg_ver == 2);
+    }
     printf("\n%d bien, %d mal\n", ok, mal);
     return mal ? 1 : 0;
 }

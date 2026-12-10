@@ -113,6 +113,7 @@ struct Pista {
     std::string nombre;
     double vol_db = 0, pan = 0;
     bool mute = false, solo = false, armada = false;   // armada: la grabación entra en esta pista
+    bool monitor = false;                             // escucha su entrada por los parlantes, como el monitor de pista de Reaper
     std::vector<Clip> clips;
     std::vector<Punto> env_vol;   // dB
     std::vector<Punto> env_pan;   // -1..1
@@ -151,6 +152,7 @@ struct Proyecto {
     bool fx_on = true;
     Audio pista_audio(const Pista& p, size_t n, const Audio* extra = nullptr) const;
     size_t largo() const;
+    bool hay_monitor() const { for (auto& p : pistas) if (p.monitor && !p.es_carpeta) return true; return false; }
     Audio mezcla(bool maestro = true) const;   // respeta mute y solo; con efectos, autoduck y limitador maestro como el Editor Python
 };
 
@@ -234,9 +236,10 @@ void actualizar_limpiar(const std::filesystem::path& exe_actual);               
 struct Editor {
     Proyecto pr;
     // cada paso guarda tambien la seleccion de tiempo: deshacer la devuelve, como en Reaper
-    struct Paso { Proyecto pr; int64_t sel_ini = -1, sel_fin = -1; };
+    struct Paso { Proyecto pr; int64_t sel_ini = -1, sel_fin = -1, cursor = -1; };
     std::vector<Paso> deshacer, rehacer;     // los clips comparten la fuente, copiar es barato
     std::vector<Clip> portapapeles;
+    int64_t cursor = 0;      // el cursor visible; la ventana lo mantiene al dia y deshacer lo devuelve
     bool modificado = false;
     long pasos = 0, pasos_guardados = 0;   // para saber si el proyecto volvio al punto donde se guardo
     int cascada = 0;    // edición en cascada: 0 apagada, 1 una pista, 2 todas las pistas

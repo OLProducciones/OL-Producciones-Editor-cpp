@@ -500,5 +500,18 @@ int main() {
         c("y el maestro respeta el mute", n2.maestro.pico_db < solo2.pico_db + 0.1);
         c("los medidores traen la sonoridad en LUFS", n.maestro.lufs < 0 && n.pistas[0].lufs < 0);
     }
+    {   // el monitor es de cada pista y se guarda con el proyecto, como en Reaper
+        Proyecto pr; pr.sr = 44100;
+        Pista a; a.nombre = "voz"; Pista b; b.nombre = "musica"; b.monitor = true;
+        pr.pistas = {a, b};
+        c("monitor: arranca apagado y solo la pista marcada queda en monitor", !pr.pistas[0].monitor && pr.hay_monitor());
+        Pista carpeta; carpeta.nombre = "grupo"; carpeta.es_carpeta = true; carpeta.monitor = true;
+        Proyecto sola_carpeta; sola_carpeta.sr = 44100; sola_carpeta.pistas = {carpeta};
+        c("monitor: una carpeta en monitor no hace sonar nada", !sola_carpeta.hay_monitor());
+        std::string er; Proyecto q;
+        c("monitor: se guarda y se abre con el proyecto", guardar_proyecto(pr, ol::ruta_temporal("prmon"), er) && abrir_proyecto(q, ol::ruta_temporal("prmon"), er) && q.pistas.size() == 2 && q.pistas[1].monitor && !q.pistas[0].monitor && q.hay_monitor());
+        Proyecto sin; sin.sr = 44100; sin.pistas = {a}; Proyecto q2;
+        c("monitor: un proyecto sin monitor no lo enciende", guardar_proyecto(sin, ol::ruta_temporal("prmon2"), er) && abrir_proyecto(q2, ol::ruta_temporal("prmon2"), er) && !q2.hay_monitor());
+    }
     printf("RESULTADO: %d ok, %d fallas\n", ok, mal); return mal != 0;
 }
