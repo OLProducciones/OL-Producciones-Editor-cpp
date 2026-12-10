@@ -6,6 +6,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(WIN32)
   add_compile_definitions(NOMINMAX)
 endif()
+if(MSVC)
+  add_compile_options(/utf-8)                   # los fuentes estan en UTF-8: sin esto MSVC rompe los acentos y la enie
+  add_compile_definitions(_USE_MATH_DEFINES)    # M_PI
+endif()
 add_library(olcore STATIC core/core.cpp core/proyecto_io.cpp core/efectos.cpp core/radio.cpp core/decodificar.cpp core/multibanda.cpp core/espacio.cpp core/convolucion.cpp core/reaverb.cpp core/actualizar.cpp core/mp3.cpp core/lame_datos.cpp core/ruido.cpp core/voces.cpp core/paquete.cpp core/instalador.cpp core/stb_vorbis_impl.c)
 enable_testing()
 add_executable(test_core tests/test_core.cpp)
