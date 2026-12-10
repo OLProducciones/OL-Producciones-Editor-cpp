@@ -48,6 +48,15 @@ bool mp3_cargar(const std::string& ruta) {
     L = t; return true;
 }
 bool mp3_disponible() { return L.lib != nullptr; }
+void mp3_soltar() {
+    if (!L.lib) return;
+#ifdef _WIN32
+    FreeLibrary((HMODULE)L.lib);
+#else
+    dlclose(L.lib);
+#endif
+    L = Lame();
+}
 #ifdef _WIN32
 static std::wstring dir_exe() { wchar_t b[MAX_PATH * 2]; DWORD n = GetModuleFileNameW(nullptr, b, MAX_PATH * 2); std::wstring s(b, n); size_t k = s.find_last_of(L"\\/"); return k == std::wstring::npos ? L"" : s.substr(0, k); }
 static std::wstring dir_datos() { wchar_t b[MAX_PATH]; DWORD n = GetEnvironmentVariableW(L"LOCALAPPDATA", b, MAX_PATH); if (n == 0 || n >= MAX_PATH) return L""; std::wstring s(b, n); return s + L"\\ol producciones editor de audio"; }

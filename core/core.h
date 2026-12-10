@@ -218,6 +218,7 @@ Audio audio_recortar(const Audio& a, int64_t ini, int64_t fin);                 
 double normalizar_lufs(Audio& a, double objetivo_lufs, double techo_db);                      // sube o baja a la sonoridad pedida y limita el pico; devuelve la ganancia aplicada en dB
 bool mp3_cargar(const std::string& ruta_libmp3lame);            // carga LAME (DLL aparte); false si no está
 bool mp3_disponible();
+void mp3_soltar();   // suelta la DLL de LAME (en Windows un archivo cargado no se puede borrar)
 bool mp3_asegurar();                                             // la busca junto al programa o la saca del propio ejecutable
 bool extraer_lame(const std::string& ruta);                     // saca la DLL incluida a la ruta indicada
 bool exportar_mp3(const std::string& ruta, const Audio& a, int kbps, std::string& error);   // CBR estéreo, 32 a 320 kbps

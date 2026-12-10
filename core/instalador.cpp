@@ -163,7 +163,8 @@ std::vector<PruebaAuto> auto_prueba(const std::string& carpeta_temporal) {
             if (mp3_cargar(ruta)) { bool e = exportar_mp3(r2, a, 128, err);
                 FILE* g = fopen(r2.c_str(), "rb"); long tam = 0; if (g) { fseek(g, 0, SEEK_END); tam = ftell(g); fclose(g); }
                 agregar(v, "MP3: exporta un archivo", e && tam > 1000, "tamaño " + std::to_string(tam) + " bytes"); }
-            else agregar(v, "MP3: exporta un archivo", false, "no pude cargar la DLL"); }
+            else agregar(v, "MP3: exporta un archivo", false, "no pude cargar la DLL");
+            mp3_soltar(); }   // se suelta la DLL: en Windows no se puede borrar un archivo cargado
 #endif
     }
     // 15) el paquete del instalador se arma y se separa bien
