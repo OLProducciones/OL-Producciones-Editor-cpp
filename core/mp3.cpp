@@ -4,6 +4,9 @@
 #include <cstdio>
 #include <cstring>
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX   // windows.h define min y max y rompe std::min con MSVC
+#endif
 #include <windows.h>
 #else
 #include <dlfcn.h>
