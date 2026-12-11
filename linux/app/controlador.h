@@ -60,6 +60,35 @@ public:
     void decir(const std::string& texto);
     std::string ayuda_corta() const;
 
+    // ---- etapa 2: todo lo demás de la edición ----
+    bool iman = false;
+    void alternar_iman();
+    void seleccionar_todo();
+    void alternar_bucle();
+    void bucle_inicio();
+    void bucle_fin();
+    void marcador_poner();
+    void marcador_quitar();
+    void saltar_marcador(int direccion);
+    void region_crear();
+    void duplicar_clip();
+    void mover_clip_al_cursor();
+    void mezclar_todo();
+    void unir_clips();
+    void borrar_pista();
+    void recortar_clip(bool desde_inicio);
+    void empujar_clip(int direccion);
+    void deslizar_clip(int direccion);
+    void cursor_al_pulso();
+    void ciclar_toma(int direccion);
+    void saltar_borde(int direccion);
+    void marcar_en_cursor();
+    void marcar_alternar_clip();
+    void quitar_marcas();
+    void ir_marca(int direccion);
+    void armar_pista();
+    void reproducir_clip();
+
 private:
     int64_t inicio_rep = 0;              // dónde arrancó la reproducción, para volver ahí al detener
     Pista* pista_actual();

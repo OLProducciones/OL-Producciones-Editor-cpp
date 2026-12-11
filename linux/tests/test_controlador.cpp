@@ -152,6 +152,136 @@ int main() {
     revisar(c.tiempo_txt(44100) == "0 minutos 1.0 segundos", "el tiempo se dice como en Windows");
     revisar(c.tiempo_txt(1323000) == "0 minutos 30.0 segundos", "treinta segundos se dicen bien");
 
+    // ---- etapa 2: todo lo demás de la edición ----
+    {
+        Controlador c4([&](const std::string& t) { dicho.push_back(t); });
+        FalsoReproductor rep4;
+        c4.rep = &rep4;
+        std::string w10 = ruta_temporal("ol_prueba_diez.wav");
+        Audio diez = tono_prueba(44100, 10.0, 330, -9);
+        escribir_wav(w10, diez, error);
+        c4.importar(w10);
+        c4.ed.cursor = 0;
+
+        // imán
+        c4.alternar_iman();
+        revisar(c4.iman, "Alt S prende el imán");
+        c4.mover_cursor(7000);
+        revisar(c4.ed.cursor == 8820, "con imán el cursor cae en la rejilla");
+        c4.alternar_iman();
+        c4.mover_cursor(7000);
+        revisar(c4.ed.cursor == 7000, "sin imán el cursor va exacto");
+
+        // selección de todo
+        c4.seleccionar_todo();
+        revisar(c4.ed.sel_ini == 0 && c4.ed.sel_fin == (int64_t)c4.ed.pr.largo(), "Control A selecciona todo");
+
+        // bucle
+        c4.alternar_bucle();
+        revisar(c4.ed.bucle, "L prende el bucle");
+        c4.ed.cursor = 44100;
+        c4.bucle_inicio();
+        revisar(c4.ed.sel_ini == 44100, "I marca el inicio del bucle");
+        c4.ed.cursor = 88200;
+        c4.bucle_fin();
+        revisar(c4.ed.sel_fin == 88200, "O marca el final del bucle");
+        c4.alternar_bucle();
+        revisar(!c4.ed.bucle, "L apaga el bucle");
+
+        // marcadores
+        c4.ed.cursor = 22050;
+        c4.marcador_poner();
+        revisar(c4.ed.pr.marcadores.size() == 1, "M pone un marcador");
+        revisar(dicho.back().find("Marcador") != std::string::npos, "avisa el marcador");
+        c4.ed.cursor = 0;
+        c4.saltar_marcador(1);
+        revisar(c4.ed.cursor == 22050, "el corchete salta al marcador");
+        c4.marcador_quitar();
+        revisar(c4.ed.pr.marcadores.empty(), "Mayúsculas M quita el marcador");
+
+        // región
+        c4.ed.cursor = 44100;
+        c4.extender_seleccion(1);
+        c4.region_crear();
+        revisar(c4.ed.pr.regiones.size() == 1, "Mayúsculas R crea una región con la selección");
+        c4.quitar_seleccion();
+
+        // duplicar y unir
+        c4.pista_sel = 0;
+        c4.clip_sel = 0;
+        c4.duplicar_clip();
+        revisar(c4.ed.pr.pistas[0].clips.size() == 2, "Control D duplica el clip");
+        c4.unir_clips();
+        revisar(c4.ed.pr.pistas[0].clips.size() == 1, "Control Mayúsculas U une los clips");
+
+        // recortar
+        c4.clip_sel = 0;
+        c4.ed.cursor = 44100;
+        c4.recortar_clip(true);
+        revisar(c4.ed.pr.pistas[0].clips[0].inicio == 44100, "Control corchete izquierdo recorta el principio");
+        c4.ed.cursor = 88200;
+        c4.recortar_clip(false);
+        revisar(c4.ed.pr.pistas[0].clips[0].fin() == 88200, "Control corchete derecho recorta el final");
+
+        // empujar y deslizar
+        int64_t antes = c4.ed.pr.pistas[0].clips[0].inicio;
+        c4.empujar_clip(1);
+        revisar(c4.ed.pr.pistas[0].clips[0].inicio == antes + 441, "Alt flecha derecha empuja el clip diez milisegundos");
+        c4.deslizar_clip(1);
+        revisar(c4.ed.pr.pistas[0].clips[0].inicio == antes + 441, "Alt Mayúsculas flecha desliza el audio sin mover el clip");
+
+        // borde siguiente y cursor al pulso
+        c4.ed.cursor = 0;
+        c4.saltar_borde(1);
+        revisar(c4.ed.cursor == antes + 441, "el punto salta al borde del clip");
+        c4.ed.cursor = 30000;
+        c4.cursor_al_pulso();
+        revisar(c4.ed.cursor == c4.ed.pulso_cercano(30000), "Control B pega el cursor al pulso");
+
+        // tomas
+        c4.clip_sel = 0;
+        const std::string toma_de_antes = c4.ed.pr.pistas[0].clips[0].toma_nombre;
+        c4.ed.toma_agregar(0, 0, std::make_shared<Audio>(tono_prueba(44100, 1.0, 550, -9)), "Toma 2");
+        c4.ciclar_toma(1);
+        revisar(c4.ed.pr.pistas[0].clips[0].toma_nombre == "Toma 2", "T cambia de toma");
+        c4.ciclar_toma(-1);
+        revisar(c4.ed.pr.pistas[0].clips[0].toma_nombre == toma_de_antes, "Mayúsculas T vuelve a la toma anterior");
+
+        // marcas de clips
+        c4.ed.cursor = 60000;
+        c4.marcar_en_cursor();
+        revisar(c4.ed.marcados.size() == 1, "A marca el clip que está en el cursor");
+        c4.clip_sel = 0;
+        c4.marcar_alternar_clip();
+        revisar(c4.ed.marcados.empty(), "Control Espacio desmarca el clip elegido");
+        c4.marcar_alternar_clip();
+        c4.ir_marca(1);
+        revisar(c4.ed.marcados.size() == 1 && c4.en_clips, "Control Alt flecha lleva a la marca");
+        c4.quitar_marcas();
+        revisar(c4.ed.marcados.empty(), "Control Mayúsculas Espacio quita todas las marcas");
+
+        // armar la pista y reproducir el clip
+        c4.pista_sel = 0;
+        c4.armar_pista();
+        revisar(c4.ed.pr.pistas[0].armada, "F7 arma la pista para grabar");
+        c4.clip_sel = 0;
+        int llamadas_antes = rep4.llamadas;
+        c4.reproducir_clip();
+        revisar(rep4.llamadas == llamadas_antes + 1 && rep4.tocando, "F6 reproduce el clip elegido");
+
+        // mezclar todo y borrar pista
+        c4.nueva_pista();
+        revisar(c4.ed.pr.pistas.size() == 2, "hay dos pistas para mezclar");
+        c4.mezclar_todo();
+        revisar(c4.ed.pr.pistas.size() == 3, "Control Mayúsculas M mezcla en una pista nueva");
+        revisar(c4.ed.pr.pistas[0].mute && c4.ed.pr.pistas[1].mute, "las pistas viejas quedan silenciadas");
+        int antes_pistas = (int)c4.ed.pr.pistas.size();
+        c4.pista_sel = 2;
+        c4.borrar_pista();
+        revisar((int)c4.ed.pr.pistas.size() == antes_pistas - 1, "Control Mayúsculas Suprimir borra la pista");
+        std::filesystem::remove(w10);
+    }
+
     std::printf("RESULTADO: %d ok, %d fallas\n", bien, mal);
     std::filesystem::remove(wav);
     std::filesystem::remove(salida);

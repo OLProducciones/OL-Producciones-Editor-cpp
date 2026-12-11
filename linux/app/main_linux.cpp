@@ -101,12 +101,17 @@ gboolean al_tecla(GtkEventControllerKey*, guint keyval, guint, GdkModifierType e
     bool hecho = true;
 
     if (keyval == GDK_KEY_space) {
-        if (ctrl) c->parar(false);
+        if (ctrl && mayus) c->quitar_marcas();
+        else if (ctrl && c->rep && c->rep->sonando()) c->parar(false);
+        else if (ctrl) c->marcar_alternar_clip();
         else if (c->rep && c->rep->sonando()) c->parar(true);
         else c->reproducir();
     } else if (keyval == GDK_KEY_Left || keyval == GDK_KEY_Right) {
         int dir = keyval == GDK_KEY_Left ? -1 : 1;
-        if (mayus && !ctrl) c->extender_seleccion(dir);
+        if (ctrl && alt) c->ir_marca(dir);
+        else if (alt && mayus) c->deslizar_clip(dir);
+        else if (alt) c->empujar_clip(dir);
+        else if (mayus && !ctrl) c->extender_seleccion(dir);
         else c->mover_paso(ctrl, mayus, dir);
     } else if (keyval == GDK_KEY_Up) {
         c->arriba();
@@ -119,16 +124,28 @@ gboolean al_tecla(GtkEventControllerKey*, guint keyval, guint, GdkModifierType e
     } else if (keyval == GDK_KEY_End) {
         c->al_fin();
     } else if (keyval == GDK_KEY_Delete) {
-        c->borrar_clip();
+        if (ctrl && mayus) c->borrar_pista();
+        else c->borrar_clip();
     } else if (keyval == GDK_KEY_Escape) {
         c->quitar_seleccion();
+    } else if (keyval == GDK_KEY_F6) {
+        c->reproducir_clip();
+    } else if (keyval == GDK_KEY_F7) {
+        c->armar_pista();
     } else if (keyval == GDK_KEY_F12) {
         c->decir(c->ayuda_corta());
-    } else if (ctrl && alt && k == GDK_KEY_r) {
-        std::string ruta = elegir_archivo("Exportar a WAV", true);
-        if (!ruta.empty()) c->exportar(ruta);
-        else c->decir("Exportar cancelado.");
-    } else if (ctrl && mayus && k == GDK_KEY_o) {
+    } else if (keyval == GDK_KEY_bracketleft || keyval == GDK_KEY_bracketright) {
+        if (ctrl) c->recortar_clip(keyval == GDK_KEY_bracketleft);
+        else c->saltar_marcador(keyval == GDK_KEY_bracketright ? 1 : -1);
+    } else if (keyval == GDK_KEY_comma || keyval == GDK_KEY_period) {
+        c->saltar_borde(keyval == GDK_KEY_period ? 1 : -1);
+    } else if (ctrl && alt && mayus && k == GDK_KEY_m) {
+        c->mover_clip_al_cursor();
+    } else if (ctrl && mayus && !alt && k == GDK_KEY_m) {
+        c->mezclar_todo();
+    } else if (ctrl && mayus && !alt && k == GDK_KEY_u) {
+        c->unir_clips();
+    } else if (ctrl && mayus && !alt && k == GDK_KEY_o) {
         std::string dir = elegir_carpeta("Abrir proyecto");
         if (!dir.empty()) c->abrir(dir);
         else c->decir("Abrir cancelado.");
@@ -136,6 +153,10 @@ gboolean al_tecla(GtkEventControllerKey*, guint keyval, guint, GdkModifierType e
         c->decir_posicion();
     } else if (ctrl && mayus && k == GDK_KEY_j) {
         c->decir_duracion();
+    } else if (ctrl && alt && k == GDK_KEY_r) {
+        std::string ruta = elegir_archivo("Exportar a WAV", true);
+        if (!ruta.empty()) c->exportar(ruta);
+        else c->decir("Exportar cancelado.");
     } else if (ctrl && k == GDK_KEY_s) {
         std::string dir = c->carpeta;
         if (dir.empty()) dir = elegir_carpeta("Guardar el proyecto en una carpeta");
@@ -153,12 +174,36 @@ gboolean al_tecla(GtkEventControllerKey*, guint keyval, guint, GdkModifierType e
         c->cortar();
     } else if (ctrl && k == GDK_KEY_v) {
         c->pegar();
+    } else if (ctrl && k == GDK_KEY_a) {
+        c->seleccionar_todo();
+    } else if (ctrl && k == GDK_KEY_d) {
+        c->duplicar_clip();
+    } else if (ctrl && k == GDK_KEY_b) {
+        c->cursor_al_pulso();
     } else if (alt && k == GDK_KEY_i) {
         std::string ruta = elegir_archivo("Importar audio", false);
         if (!ruta.empty()) c->importar(ruta);
         else c->decir("Importar cancelado.");
+    } else if (alt && k == GDK_KEY_s) {
+        c->alternar_iman();
     } else if (!ctrl && !alt && k == GDK_KEY_s) {
         c->dividir();
+    } else if (!ctrl && !alt && k == GDK_KEY_m) {
+        if (mayus) c->marcador_quitar();
+        else c->marcador_poner();
+    } else if (!ctrl && !alt && k == GDK_KEY_l) {
+        c->alternar_bucle();
+    } else if (!ctrl && !alt && k == GDK_KEY_i) {
+        c->bucle_inicio();
+    } else if (!ctrl && !alt && k == GDK_KEY_o) {
+        c->bucle_fin();
+    } else if (!ctrl && !alt && k == GDK_KEY_r) {
+        if (mayus) c->region_crear();
+        else hecho = false;
+    } else if (!ctrl && !alt && k == GDK_KEY_t) {
+        c->ciclar_toma(mayus ? -1 : 1);
+    } else if (!ctrl && !alt && k == GDK_KEY_a) {
+        c->marcar_en_cursor();
     } else {
         hecho = false;
     }
